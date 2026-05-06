@@ -1,0 +1,717 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Keuanganku 🌸 — Finance Tracker</title>
+
+    <!-- Google Fonts: Cormorant Garamond (serif display) + DM Sans (body) -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,500;0,600;1,400&family=DM+Sans:wght@300;400;500&display=swap" rel="stylesheet">
+
+    <!-- Tailwind CSS CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+
+    <!-- Chart.js CDN -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+
+    <script>
+        // ── Konfigurasi Tailwind Custom Theme ──────────────────────
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        sage:  { DEFAULT: '#A8C5A0', light: '#C8DFC4', dark: '#7EA876', faint: '#EEF5EC' },
+                        blush: { DEFAULT: '#F4B8C8', light: '#FAD6E2', dark: '#E8829E', faint: '#FEF0F4' },
+                        cream: { DEFAULT: '#FAF7F4', warm: '#F5EFE8' },
+                    },
+                    fontFamily: {
+                        serif:  ['Cormorant Garamond', 'Georgia', 'serif'],
+                        sans:   ['DM Sans', 'sans-serif'],
+                    },
+                }
+            }
+        }
+    </script>
+
+    <style>
+        /* ── CSS Variables & Global ──────────────────────────────── */
+        :root {
+            --sage:       #A8C5A0;
+            --blush:      #F4B8C8;
+            --cream:      #FAF7F4;
+            --text-main:  #4A4040;
+            --text-muted: #9B8E8E;
+        }
+
+        body {
+            background-color: var(--cream);
+            color: var(--text-main);
+            font-family: 'DM Sans', sans-serif;
+        }
+
+        /* ── Decorative Grain Texture Overlay ───────────────────── */
+        body::before {
+            content: '';
+            position: fixed; inset: 0; z-index: 0;
+            background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.75' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.04'/%3E%3C/svg%3E");
+            pointer-events: none;
+        }
+
+        /* ── Card Base ───────────────────────────────────────────── */
+        .card {
+            background: rgba(255,255,255,0.75);
+            backdrop-filter: blur(12px);
+            border: 1px solid rgba(168, 197, 160, 0.25);
+            border-radius: 1.5rem;
+            box-shadow: 0 4px 24px rgba(168,197,160,0.10), 0 1px 4px rgba(0,0,0,0.04);
+            transition: box-shadow 0.3s ease, transform 0.3s ease;
+        }
+        .card:hover { box-shadow: 0 8px 32px rgba(168,197,160,0.18); transform: translateY(-2px); }
+
+        /* ── Stat Cards ──────────────────────────────────────────── */
+        .stat-card-saldo   { background: linear-gradient(135deg, #A8C5A0 0%, #7EA876 100%); color: white; }
+        .stat-card-income  { background: linear-gradient(135deg, #C8E6C4 0%, #A8D4A0 100%); color: #3A5C38; }
+        .stat-card-expense { background: linear-gradient(135deg, #FAD6E2 0%, #F4B8C8 100%); color: #7A2A40; }
+        .stat-card-reward  { background: linear-gradient(135deg, #FDE8F0 0%, #F9C8DA 100%); color: #8A1A40; }
+
+        /* ── Sidebar Nav ─────────────────────────────────────────── */
+        .nav-link {
+            display: flex; align-items: center; gap: 0.75rem;
+            padding: 0.625rem 1rem; border-radius: 0.875rem;
+            font-size: 0.875rem; font-weight: 500; color: var(--text-muted);
+            transition: all 0.2s ease; cursor: pointer;
+        }
+        .nav-link:hover, .nav-link.active {
+            background: rgba(168,197,160,0.18); color: #5A8A54;
+        }
+        .nav-link.active { font-weight: 600; }
+
+        /* ── Floating Add Button ─────────────────────────────────── */
+        .btn-primary {
+            background: linear-gradient(135deg, var(--sage), #7EA876);
+            color: white; border-radius: 1rem;
+            box-shadow: 0 4px 16px rgba(168,197,160,0.5);
+            transition: all 0.3s ease;
+        }
+        .btn-primary:hover { transform: translateY(-1px); box-shadow: 0 8px 24px rgba(168,197,160,0.6); }
+
+        /* ── Form Inputs ─────────────────────────────────────────── */
+        .form-input {
+            width: 100%; padding: 0.625rem 1rem;
+            border: 1.5px solid rgba(168,197,160,0.4);
+            border-radius: 0.875rem; background: rgba(255,255,255,0.8);
+            font-family: 'DM Sans', sans-serif; font-size: 0.875rem;
+            color: var(--text-main); outline: none;
+            transition: border-color 0.2s, box-shadow 0.2s;
+        }
+        .form-input:focus {
+            border-color: var(--sage);
+            box-shadow: 0 0 0 3px rgba(168,197,160,0.2);
+        }
+
+        /* ── Toggle Self-Reward ──────────────────────────────────── */
+        .self-reward-toggle input:checked + .toggle-track {
+            background: linear-gradient(135deg, #F4B8C8, #E8829E);
+        }
+
+        /* ── Table ───────────────────────────────────────────────── */
+        .table-row { transition: background 0.15s ease; }
+        .table-row:hover { background: rgba(168,197,160,0.08); }
+
+        /* ── Badge ───────────────────────────────────────────────── */
+        .badge-income  { background: #EEF5EC; color: #5A8A54; }
+        .badge-expense { background: #FEF0F4; color: #C85080; }
+        .badge-reward  { background: #FDE8F0; color: #C82060; }
+
+        /* ── Modal ───────────────────────────────────────────────── */
+        .modal-backdrop {
+            position: fixed; inset: 0; z-index: 50;
+            background: rgba(74,64,64,0.35); backdrop-filter: blur(4px);
+            display: flex; align-items: center; justify-content: center;
+            opacity: 0; pointer-events: none; transition: opacity 0.3s ease;
+        }
+        .modal-backdrop.open { opacity: 1; pointer-events: all; }
+        .modal-box {
+            background: #FAF7F4; border-radius: 2rem;
+            box-shadow: 0 24px 64px rgba(0,0,0,0.12);
+            width: 90%; max-width: 480px;
+            transform: translateY(16px) scale(0.97);
+            transition: transform 0.3s ease;
+        }
+        .modal-backdrop.open .modal-box { transform: translateY(0) scale(1); }
+
+        /* ── Scrollbar ───────────────────────────────────────────── */
+        ::-webkit-scrollbar { width: 5px; }
+        ::-webkit-scrollbar-track { background: transparent; }
+        ::-webkit-scrollbar-thumb { background: rgba(168,197,160,0.4); border-radius: 99px; }
+
+        /* ── Decorative Petals ───────────────────────────────────── */
+        .petal {
+            position: absolute; border-radius: 50% 0 50% 0;
+            opacity: 0.06; pointer-events: none;
+        }
+
+        /* ── Animations ──────────────────────────────────────────── */
+        @keyframes fadeUp {
+            from { opacity: 0; transform: translateY(20px); }
+            to   { opacity: 1; transform: translateY(0); }
+        }
+        .fade-up { animation: fadeUp 0.5s ease forwards; }
+        .delay-1 { animation-delay: 0.1s; opacity: 0; }
+        .delay-2 { animation-delay: 0.2s; opacity: 0; }
+        .delay-3 { animation-delay: 0.3s; opacity: 0; }
+        .delay-4 { animation-delay: 0.4s; opacity: 0; }
+    </style>
+</head>
+
+<body class="min-h-screen relative overflow-x-hidden">
+
+    <!-- ── DECORATIVE BACKGROUND BLOBS ──────────────────────────── -->
+    <div class="petal w-96 h-96 bg-sage top-[-4rem] left-[-4rem]" style="transform:rotate(30deg)"></div>
+    <div class="petal w-72 h-72 bg-blush bottom-20 right-[-2rem]" style="transform:rotate(-20deg)"></div>
+
+    <!-- ╔═══════════════════════════════════════════╗ -->
+    <!-- ║            APP LAYOUT WRAPPER            ║ -->
+    <!-- ╚═══════════════════════════════════════════╝ -->
+    <div class="relative z-10 flex h-screen overflow-hidden">
+
+        <!-- ── SIDEBAR ────────────────────────────────────────────── -->
+        <aside class="w-60 flex-shrink-0 flex flex-col p-5 border-r border-sage/20 bg-cream/80 backdrop-blur-sm">
+
+            <!-- Logo -->
+            <div class="mb-8">
+                <h1 class="font-serif text-2xl font-semibold text-sage-dark leading-tight">
+                    Keuanganku<br>
+                    <span class="text-blush-dark text-lg font-normal italic">🌸 Finance Tracker</span>
+                </h1>
+                <p class="text-xs text-text-muted mt-1" id="current-month-label">
+                    <?= date('F Y') ?>
+                </p>
+            </div>
+
+            <!-- Navigation -->
+            <nav class="flex flex-col gap-1">
+                <div class="nav-link active" onclick="showPage('dashboard')">
+                    <span class="text-lg">🏠</span> Dashboard
+                </div>
+                <div class="nav-link" onclick="showPage('transactions')">
+                    <span class="text-lg">📋</span> Transaksi
+                </div>
+                <div class="nav-link" onclick="showPage('analytics')">
+                    <span class="text-lg">📊</span> Analitik
+                </div>
+                <div class="nav-link" onclick="showPage('self-reward')">
+                    <span class="text-lg">🎀</span> Self-Reward
+                </div>
+            </nav>
+
+            <!-- Profile Chip (bottom) -->
+            <div class="mt-auto">
+                <div class="flex items-center gap-3 p-3 rounded-2xl bg-sage-faint">
+                    <div class="w-9 h-9 rounded-full bg-gradient-to-br from-sage to-blush flex items-center justify-center text-white text-sm font-bold">
+                        A
+                    </div>
+                    <div>
+                        <p class="text-xs font-medium text-text-main">Kamu</p>
+                        <p class="text-xs text-text-muted">Finance Tracker</p>
+                    </div>
+                </div>
+            </div>
+        </aside>
+
+        <!-- ── MAIN CONTENT ────────────────────────────────────────── -->
+        <main class="flex-1 overflow-y-auto p-6 lg:p-8">
+
+            <!-- ── DASHBOARD PAGE ──────────────────────────────────── -->
+            <div id="page-dashboard">
+
+                <!-- Header -->
+                <div class="flex items-center justify-between mb-8 fade-up">
+                    <div>
+                        <h2 class="font-serif text-3xl font-semibold text-text-main">Selamat Datang 🌸</h2>
+                        <p class="text-sm text-text-muted mt-1">Pantau keuanganmu dengan penuh kasih sayang</p>
+                    </div>
+                    <button onclick="openModal()" class="btn-primary px-5 py-2.5 text-sm font-medium flex items-center gap-2">
+                        <span class="text-lg">+</span> Tambah Transaksi
+                    </button>
+                </div>
+
+                <!-- ── STAT CARDS ─────────────────────────────────── -->
+                <div class="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-8">
+
+                    <!-- Total Saldo -->
+                    <div class="stat-card-saldo card p-5 fade-up delay-1">
+                        <p class="text-xs font-medium text-white/80 mb-1">Total Saldo</p>
+                        <p class="font-serif text-2xl font-semibold" id="stat-balance">Rp 0</p>
+                        <p class="text-xs text-white/70 mt-2">Bulan ini</p>
+                    </div>
+
+                    <!-- Total Pemasukan -->
+                    <div class="stat-card-income card p-5 fade-up delay-2">
+                        <p class="text-xs font-medium opacity-70 mb-1">💚 Pemasukan</p>
+                        <p class="font-serif text-2xl font-semibold" id="stat-income">Rp 0</p>
+                        <p class="text-xs opacity-60 mt-2">Bulan ini</p>
+                    </div>
+
+                    <!-- Total Pengeluaran -->
+                    <div class="stat-card-expense card p-5 fade-up delay-3">
+                        <p class="text-xs font-medium opacity-70 mb-1">🌸 Pengeluaran</p>
+                        <p class="font-serif text-2xl font-semibold" id="stat-expense">Rp 0</p>
+                        <p class="text-xs opacity-60 mt-2">Bulan ini</p>
+                    </div>
+
+                    <!-- Self-Reward -->
+                    <div class="stat-card-reward card p-5 fade-up delay-4">
+                        <p class="text-xs font-medium opacity-70 mb-1">🎀 Self-Reward</p>
+                        <p class="font-serif text-2xl font-semibold" id="stat-self-reward">Rp 0</p>
+                        <p class="text-xs opacity-60 mt-2" id="stat-reward-pct">0% dari pengeluaran</p>
+                    </div>
+                </div>
+
+                <!-- ── CHART + RECENT TRANSACTIONS ───────────────── -->
+                <div class="grid grid-cols-1 lg:grid-cols-5 gap-6">
+
+                    <!-- PIE CHART -->
+                    <div class="lg:col-span-2 card p-6 fade-up delay-2">
+                        <div class="flex items-center justify-between mb-4">
+                            <h3 class="font-serif text-lg font-semibold text-text-main">Proporsi Pengeluaran</h3>
+                            <span class="text-xs text-text-muted">Bulan ini</span>
+                        </div>
+                        <div class="relative h-48 flex items-center justify-center">
+                            <canvas id="expenseChart"></canvas>
+                            <!-- Empty state -->
+                            <div id="chart-empty" class="absolute text-center">
+                                <p class="text-4xl mb-2">🌸</p>
+                                <p class="text-xs text-text-muted">Belum ada data</p>
+                            </div>
+                        </div>
+                        <!-- Legend -->
+                        <div id="chart-legend" class="mt-4 flex flex-col gap-1.5"></div>
+                    </div>
+
+                    <!-- RECENT TRANSACTIONS -->
+                    <div class="lg:col-span-3 card p-6 fade-up delay-3">
+                        <div class="flex items-center justify-between mb-4">
+                            <h3 class="font-serif text-lg font-semibold text-text-main">Transaksi Terbaru</h3>
+                            <button onclick="showPage('transactions')" class="text-xs text-sage-dark font-medium hover:underline">
+                                Lihat semua →
+                            </button>
+                        </div>
+
+                        <!-- Filter Row -->
+                        <div class="flex gap-2 mb-4">
+                            <select id="filter-month" class="form-input text-xs py-1.5" style="border-radius:0.75rem">
+                                <option value="">Semua Bulan</option>
+                                <?php
+                                $months = ['Januari','Februari','Maret','April','Mei','Juni',
+                                           'Juli','Agustus','September','Oktober','November','Desember'];
+                                foreach ($months as $i => $m):
+                                ?>
+                                <option value="<?= $i+1 ?>" <?= (date('n') == $i+1) ? 'selected' : '' ?>>
+                                    <?= $m ?>
+                                </option>
+                                <?php endforeach; ?>
+                            </select>
+
+                            <select id="filter-category" class="form-input text-xs py-1.5" style="border-radius:0.75rem">
+                                <option value="">Semua Kategori</option>
+                                <!-- Diisi dinamis dari PHP -->
+                            </select>
+                        </div>
+
+                        <!-- Transaction List -->
+                        <div id="transaction-list" class="flex flex-col gap-2">
+                            <!-- ── DEMO DATA (nanti diganti dari PHP) ── -->
+
+                            <!-- Item -->
+                            <div class="table-row flex items-center gap-3 p-3 rounded-xl">
+                                <div class="w-9 h-9 rounded-xl bg-blush-faint flex items-center justify-center text-lg flex-shrink-0">🍜</div>
+                                <div class="flex-1 min-w-0">
+                                    <p class="text-sm font-medium text-text-main truncate">Makan Siang</p>
+                                    <p class="text-xs text-text-muted">Makan &amp; Minum · Cash · 18 Jul</p>
+                                </div>
+                                <div class="text-right flex-shrink-0">
+                                    <p class="text-sm font-semibold text-blush-dark">−Rp 35.000</p>
+                                </div>
+                            </div>
+
+                            <div class="table-row flex items-center gap-3 p-3 rounded-xl">
+                                <div class="w-9 h-9 rounded-xl bg-sage-faint flex items-center justify-center text-lg flex-shrink-0">💼</div>
+                                <div class="flex-1 min-w-0">
+                                    <p class="text-sm font-medium text-text-main truncate">Beasiswa Masuk</p>
+                                    <p class="text-xs text-text-muted">Gaji/Beasiswa · QRIS · 17 Jul</p>
+                                </div>
+                                <div class="text-right flex-shrink-0">
+                                    <p class="text-sm font-semibold text-sage-dark">+Rp 1.500.000</p>
+                                </div>
+                            </div>
+
+                            <div class="table-row flex items-center gap-3 p-3 rounded-xl">
+                                <div class="w-9 h-9 rounded-xl bg-blush-faint flex items-center justify-center text-lg flex-shrink-0">🎀</div>
+                                <div class="flex-1 min-w-0">
+                                    <p class="text-sm font-medium text-text-main truncate">
+                                        Skincare Baru
+                                        <span class="ml-1 text-[10px] font-medium badge-reward px-1.5 py-0.5 rounded-full">Self-Reward 🎀</span>
+                                    </p>
+                                    <p class="text-xs text-text-muted">Skincare · BCA · 16 Jul</p>
+                                </div>
+                                <div class="text-right flex-shrink-0">
+                                    <p class="text-sm font-semibold text-blush-dark">−Rp 120.000</p>
+                                </div>
+                            </div>
+
+                            <div class="table-row flex items-center gap-3 p-3 rounded-xl">
+                                <div class="w-9 h-9 rounded-xl bg-blush-faint flex items-center justify-center text-lg flex-shrink-0">🚗</div>
+                                <div class="flex-1 min-w-0">
+                                    <p class="text-sm font-medium text-text-main truncate">Transportasi Ojol</p>
+                                    <p class="text-xs text-text-muted">Transportasi · QRIS · 15 Jul</p>
+                                </div>
+                                <div class="text-right flex-shrink-0">
+                                    <p class="text-sm font-semibold text-blush-dark">−Rp 18.000</p>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <!-- END PAGE DASHBOARD -->
+
+        </main>
+    </div>
+
+    <!-- ╔═══════════════════════════════════════════╗ -->
+    <!-- ║         MODAL: TAMBAH TRANSAKSI           ║ -->
+    <!-- ╚═══════════════════════════════════════════╝ -->
+    <div id="modal" class="modal-backdrop" onclick="handleModalClick(event)">
+        <div class="modal-box p-6">
+            <!-- Modal Header -->
+            <div class="flex items-center justify-between mb-5">
+                <h3 class="font-serif text-xl font-semibold text-text-main">Tambah Transaksi</h3>
+                <button onclick="closeModal()" class="w-8 h-8 rounded-full bg-sage-faint text-sage-dark flex items-center justify-center hover:bg-sage/20 transition-colors">✕</button>
+            </div>
+
+            <!-- Form -->
+            <!-- 
+                INTEGRASI PHP: ganti action dengan URL handler, mis: action="handlers/add_transaction.php"
+                Method POST dengan CSRF token untuk keamanan
+            -->
+            <form id="transaction-form" class="flex flex-col gap-4">
+
+                <!-- Tipe Transaksi Toggle -->
+                <div>
+                    <label class="text-xs font-medium text-text-muted mb-2 block">Tipe</label>
+                    <div class="grid grid-cols-2 gap-2">
+                        <label class="flex items-center justify-center gap-2 p-2.5 rounded-xl border-2 cursor-pointer transition-all"
+                               id="type-income-label"
+                               style="border-color: var(--sage); background: rgba(168,197,160,0.15)">
+                            <input type="radio" name="type" value="income" class="hidden" checked onchange="updateTypeUI()">
+                            <span>💚</span> <span class="text-sm font-medium text-sage-dark">Pemasukan</span>
+                        </label>
+                        <label class="flex items-center justify-center gap-2 p-2.5 rounded-xl border-2 cursor-pointer transition-all border-transparent bg-gray-50"
+                               id="type-expense-label">
+                            <input type="radio" name="type" value="expense" class="hidden" onchange="updateTypeUI()">
+                            <span>🌸</span> <span class="text-sm font-medium text-text-muted">Pengeluaran</span>
+                        </label>
+                    </div>
+                </div>
+
+                <!-- Row: Tanggal + Jumlah -->
+                <div class="grid grid-cols-2 gap-3">
+                    <div>
+                        <label class="text-xs font-medium text-text-muted mb-1.5 block">Tanggal</label>
+                        <input type="date" name="transaction_date" id="input-date"
+                               class="form-input" required>
+                    </div>
+                    <div>
+                        <label class="text-xs font-medium text-text-muted mb-1.5 block">Jumlah (Rp)</label>
+                        <input type="number" name="amount" placeholder="50000"
+                               class="form-input" min="1" required>
+                    </div>
+                </div>
+
+                <!-- Row: Kategori + Metode -->
+                <div class="grid grid-cols-2 gap-3">
+                    <div>
+                        <label class="text-xs font-medium text-text-muted mb-1.5 block">Kategori</label>
+                        <select name="category_id" class="form-input" required>
+                            <option value="">Pilih kategori...</option>
+                            <!-- Diisi dari PHP: foreach ($categories as $cat) -->
+                            <option value="1">💼 Gaji / Beasiswa</option>
+                            <option value="2">👛 Uang Saku</option>
+                            <option value="6">🍜 Makan & Minum</option>
+                            <option value="7">👗 Belanja Fashion</option>
+                            <option value="8">💄 Skincare & Beauty</option>
+                            <option value="9">🚗 Transportasi</option>
+                            <option value="10">🎬 Hiburan</option>
+                            <option value="13">🎀 Self-Reward</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="text-xs font-medium text-text-muted mb-1.5 block">Metode Bayar</label>
+                        <select name="payment_method" class="form-input" required>
+                            <option value="cash">💵 Cash</option>
+                            <option value="qris">📱 QRIS</option>
+                            <option value="bca">🏦 BCA</option>
+                        </select>
+                    </div>
+                </div>
+
+                <!-- Catatan -->
+                <div>
+                    <label class="text-xs font-medium text-text-muted mb-1.5 block">Catatan (opsional)</label>
+                    <input type="text" name="note" placeholder="Nulis catatan di sini..."
+                           class="form-input">
+                </div>
+
+                <!-- SELF-REWARD TOGGLE 🎀 -->
+                <div id="self-reward-section" class="hidden">
+                    <div class="flex items-center gap-3 p-4 rounded-2xl"
+                         style="background: linear-gradient(135deg, #FDE8F0, #FDF0F8)">
+                        <label class="self-reward-toggle relative cursor-pointer flex-shrink-0">
+                            <input type="checkbox" name="is_self_reward" id="self-reward-toggle" class="sr-only" onchange="updateRewardUI()">
+                            <!-- Track -->
+                            <div class="toggle-track w-12 h-6 rounded-full bg-gray-200 transition-all duration-300"></div>
+                            <!-- Thumb -->
+                            <div id="toggle-thumb" class="absolute top-1 left-1 w-4 h-4 rounded-full bg-white shadow-sm transition-all duration-300"></div>
+                        </label>
+                        <div>
+                            <p class="text-sm font-medium text-blush-dark">Self-Reward 🎀</p>
+                            <p class="text-xs text-text-muted">Tandai ini sebagai pengeluaran self-reward</p>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Submit -->
+                <div class="flex gap-3 mt-2">
+                    <button type="button" onclick="closeModal()"
+                            class="flex-1 py-2.5 rounded-xl border border-sage/40 text-sm font-medium text-text-muted hover:bg-sage-faint transition-colors">
+                        Batal
+                    </button>
+                    <button type="submit"
+                            class="flex-1 btn-primary py-2.5 rounded-xl text-sm font-medium">
+                        Simpan ✨
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- ── SCRIPT ─────────────────────────────────────────────────── -->
+    <script>
+    // ============================================================
+    // CHART.JS — Pie Chart Pengeluaran per Kategori
+    // ============================================================
+
+    /**
+     * Data untuk chart — di production, ganti dengan JSON dari PHP:
+     *   const chartData = <?= json_encode($finance->getExpenseByCategory()) ?>;
+     */
+    const chartData = {
+        labels: ['🍜 Makan & Minum', '💄 Skincare', '🚗 Transportasi', '🎀 Self-Reward', '🎬 Hiburan'],
+        data:   [350000, 120000, 90000, 150000, 80000],
+        colors: ['#F4B8C8', '#FDD0E0', '#E8C4D8', '#F7B8D0', '#DDB8CC']
+    };
+
+    let expenseChart = null;
+
+    function initChart() {
+        const canvas  = document.getElementById('expenseChart');
+        const isEmpty = chartData.data.every(v => v === 0) || chartData.data.length === 0;
+
+        document.getElementById('chart-empty').style.display = isEmpty ? 'flex' : 'none';
+        canvas.style.display = isEmpty ? 'none' : 'block';
+
+        if (isEmpty) return;
+
+        if (expenseChart) expenseChart.destroy();
+
+        expenseChart = new Chart(canvas, {
+            type: 'doughnut',
+            data: {
+                labels: chartData.labels,
+                datasets: [{
+                    data:            chartData.data,
+                    backgroundColor: chartData.colors,
+                    borderWidth:     2,
+                    borderColor:     '#FAF7F4',
+                    hoverOffset:     6,
+                }]
+            },
+            options: {
+                responsive: true, maintainAspectRatio: false, cutout: '65%',
+                plugins: {
+                    legend: { display: false },
+                    tooltip: {
+                        callbacks: {
+                            label: (ctx) => {
+                                const val = ctx.parsed;
+                                const total = ctx.dataset.data.reduce((a, b) => a + b, 0);
+                                const pct = ((val / total) * 100).toFixed(1);
+                                return ` ${formatRupiah(val)} (${pct}%)`;
+                            }
+                        },
+                        backgroundColor: 'rgba(255,255,255,0.95)',
+                        titleColor: '#4A4040', bodyColor: '#4A4040',
+                        borderColor: 'rgba(168,197,160,0.4)', borderWidth: 1,
+                        padding: 10, cornerRadius: 12,
+                    }
+                }
+            }
+        });
+
+        // Render custom legend
+        const legend = document.getElementById('chart-legend');
+        legend.innerHTML = '';
+        const total = chartData.data.reduce((a, b) => a + b, 0);
+
+        chartData.labels.forEach((label, i) => {
+            const pct = ((chartData.data[i] / total) * 100).toFixed(1);
+            legend.innerHTML += `
+                <div class="flex items-center justify-between text-xs">
+                    <div class="flex items-center gap-2">
+                        <div class="w-2.5 h-2.5 rounded-full flex-shrink-0" style="background:${chartData.colors[i]}"></div>
+                        <span class="text-text-muted truncate">${label}</span>
+                    </div>
+                    <span class="font-medium text-text-main ml-2">${pct}%</span>
+                </div>
+            `;
+        });
+    }
+
+    // ============================================================
+    // STAT CARDS — Rupiah Formatter
+    // ============================================================
+
+    function formatRupiah(num) {
+        return 'Rp ' + Math.round(num).toLocaleString('id-ID');
+    }
+
+    /**
+     * Update stat cards dari data PHP.
+     * Di production: ganti demoStats dengan output dari PHP.
+     *   const summary = <?= json_encode($finance->getMonthlySummary()) ?>;
+     */
+    function updateStats() {
+        const demoStats = {
+            total_income:   1500000,
+            total_expense:    793000,
+            total_balance:    707000,
+            self_reward:      270000,
+            reward_pct:       34.1
+        };
+
+        document.getElementById('stat-balance').textContent     = formatRupiah(demoStats.total_balance);
+        document.getElementById('stat-income').textContent      = formatRupiah(demoStats.total_income);
+        document.getElementById('stat-expense').textContent     = formatRupiah(demoStats.total_expense);
+        document.getElementById('stat-self-reward').textContent = formatRupiah(demoStats.self_reward);
+        document.getElementById('stat-reward-pct').textContent  = `${demoStats.reward_pct}% dari pengeluaran`;
+    }
+
+    // ============================================================
+    // MODAL LOGIC
+    // ============================================================
+
+    function openModal() {
+        document.getElementById('modal').classList.add('open');
+        // Set tanggal default hari ini
+        document.getElementById('input-date').value = new Date().toISOString().split('T')[0];
+    }
+
+    function closeModal() {
+        document.getElementById('modal').classList.remove('open');
+    }
+
+    function handleModalClick(e) {
+        if (e.target === document.getElementById('modal')) closeModal();
+    }
+
+    // ============================================================
+    // FORM UI: Tipe & Self-Reward Toggle
+    // ============================================================
+
+    function updateTypeUI() {
+        const isExpense = document.querySelector('[name="type"][value="expense"]').checked;
+        const incomeLabel  = document.getElementById('type-income-label');
+        const expenseLabel = document.getElementById('type-expense-label');
+        const rewardSection = document.getElementById('self-reward-section');
+
+        if (isExpense) {
+            expenseLabel.style.borderColor = '#F4B8C8';
+            expenseLabel.style.background  = 'rgba(244,184,200,0.15)';
+            expenseLabel.querySelector('span:last-child').classList.replace('text-text-muted', 'text-blush-dark');
+            incomeLabel.style.borderColor = 'transparent';
+            incomeLabel.style.background  = '#f9fafb';
+            rewardSection.classList.remove('hidden');
+        } else {
+            incomeLabel.style.borderColor = 'var(--sage)';
+            incomeLabel.style.background  = 'rgba(168,197,160,0.15)';
+            expenseLabel.style.borderColor = 'transparent';
+            expenseLabel.style.background  = '#f9fafb';
+            rewardSection.classList.add('hidden');
+        }
+    }
+
+    function updateRewardUI() {
+        const checked = document.getElementById('self-reward-toggle').checked;
+        const thumb   = document.getElementById('toggle-thumb');
+        thumb.style.left = checked ? '1.5rem' : '0.25rem';
+    }
+
+    // ============================================================
+    // PAGE NAVIGATION (untuk demo tanpa router)
+    // ============================================================
+
+    function showPage(pageId) {
+        // Sembunyikan semua page
+        document.querySelectorAll('[id^="page-"]').forEach(p => p.style.display = 'none');
+        // Tampilkan page yang dipilih
+        const target = document.getElementById('page-' + pageId);
+        if (target) target.style.display = 'block';
+        // Update active nav
+        document.querySelectorAll('.nav-link').forEach(l => l.classList.remove('active'));
+    }
+
+    // ============================================================
+    // FORM SUBMIT (demo — di production kirim ke PHP backend)
+    // ============================================================
+
+    document.getElementById('transaction-form').addEventListener('submit', function(e) {
+        e.preventDefault();
+
+        const formData = new FormData(this);
+        const data = Object.fromEntries(formData);
+
+        /**
+         * Di production, ganti dengan fetch ke PHP:
+         *
+         * fetch('handlers/add_transaction.php', {
+         *     method: 'POST',
+         *     body: new FormData(this)
+         * })
+         * .then(res => res.json())
+         * .then(result => {
+         *     if (result.success) { closeModal(); location.reload(); }
+         * });
+         */
+
+        console.log('📦 Data transaksi:', data);
+        alert('✨ Transaksi berhasil disimpan! (Demo mode — hubungkan ke backend PHP)');
+        closeModal();
+        this.reset();
+    });
+
+    // ============================================================
+    // INIT
+    // ============================================================
+
+    document.addEventListener('DOMContentLoaded', () => {
+        updateStats();
+        initChart();
+        document.querySelectorAll('[id^="page-"]').forEach(p => p.style.display = 'none');
+        document.getElementById('page-dashboard').style.display = 'block';
+    });
+    </script>
+
+</body>
+</html>
